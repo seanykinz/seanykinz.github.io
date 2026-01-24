@@ -122,7 +122,7 @@ export function ConsultationForm({
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-7 max-w-3xl">
           <section className="space-y-3">
-            <div className="font-semibold">Is your setting suitable for the child/young person?</div>
+            <div className="font-semibold">Is your setting suitable for the child or young person's age, ability, aptitude or SEN?</div>
             <RadioGroup value={formData.suitableSetting} onValueChange={(v) => updateForm("suitableSetting", v)} className="flex gap-6">
               <label className="flex items-center gap-2"><RadioGroupItem value="Yes" /> Yes</label>
               <label className="flex items-center gap-2"><RadioGroupItem value="No" /> No</label>
@@ -138,7 +138,7 @@ export function ConsultationForm({
           <Separator />
           
           <section className="space-y-3">
-            <div className="font-semibold">Would attendance be incompatible with efficient education of others?</div>
+            <div className="font-semibold">Would the pupil's attendance be incompatible with the efficient education of other pupils with whom they would be educated?</div>
             <RadioGroup value={formData.attendanceIncompatible} onValueChange={(v) => updateForm("attendanceIncompatible", v)} className="flex gap-6">
               <label className="flex items-center gap-2"><RadioGroupItem value="Yes" /> Yes</label>
               <label className="flex items-center gap-2"><RadioGroupItem value="No" /> No</label>
