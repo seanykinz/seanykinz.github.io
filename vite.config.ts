@@ -11,7 +11,7 @@ export default defineConfig({
   plugins: [tailwindcss(), react()],
   appType: "spa",
 
-  base: "/senarportal/",
+  base: "/",
 
   resolve: {
     alias: {
