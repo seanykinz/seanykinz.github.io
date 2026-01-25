@@ -97,6 +97,10 @@ export async function fetchConsultationsForSchool(
         ),
         phaseId: asString(data.phaseId ?? ""),
         dueDate: asString(data.dueDate ?? ""),
+        attachments: Array<{
+        fileName: string;
+        contentBytes?: string;
+        }>,
       },
     ];
   }
@@ -138,5 +142,9 @@ export async function fetchConsultationsForSchool(
     idConsult: asString(c.idConsult ?? c.idConsultation ?? ""),
     phaseId: asString(c.phaseId ?? ""),
     dueDate: asString(c.dueDate ?? ""),
+    attachments: Array<{
+    fileName: string;
+      contentBytes?: string;
+    }>,
   }));
 }
