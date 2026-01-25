@@ -200,7 +200,7 @@ export default function Dashboard() {
   const [dfeInput, setDfeInput] = React.useState("");
   const [codeInput, setCodeInput] = React.useState("");
   const [portalError, setPortalError] = React.useState("");
-  const authKey = tokenMode ? "" : `${dfeInput}/${codeInput}`;
+  const authKey = tokenMode ? "" : `${user?.dfe}/${user?.schoolCode}`;
   const canSeePortalViews = !!user || tokenMode;
 
   // --- Data Loading Effect ---

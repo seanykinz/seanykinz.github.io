@@ -23,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { asString, postToFlow, fetchAttachmentOnDemand } from "@/services/api";
+import { asString, postToFlow, fetchAttachmentsForItem } from "@/services/api";
 import type { Consultation } from "@/types";
 import { toast } from "sonner";
 
@@ -55,10 +55,6 @@ type ConsultationAttachment = {
   url?: string | null;
 };
 
-type ConsultationWithAttachments = Omit<Consultation, "attachments"> & {
-  attachments?: ConsultationAttachment[] | null;
-};
-
 function getExt(name: string) {
   const i = name.lastIndexOf(".");
   return i >= 0 ? name.slice(i + 1).toLowerCase() : "";
@@ -88,6 +84,9 @@ function toDisplayUrl(att: ConsultationAttachment) {
 
   const raw = (att.contentBytes ?? "").replace(/\s/g, "");
   if (!raw) return null;
+
+  // Avoid extremely large inline payloads (roughly >5MB base64)
+  if (raw.length > 5_000_000) return null;
 
   if (raw.startsWith("data:")) return raw;
 
@@ -191,12 +190,55 @@ export function ConsultationForm({
   const [formData, setFormData] =
     React.useState<ConsultationFormData>(initialForm);
   const [submitting, setSubmitting] = React.useState(false);
-  const [submitMessage, setSubmitMessage] = React.useState("");
+  const [errorMessage, setErrorMessage] = React.useState("");
 
   // Attachments
-    const c = consultation as ConsultationWithAttachments;
-    const attachments = c.attachments ?? [];
-    const [openAtt, setOpenAtt] = React.useState<ConsultationAttachment | null>(null);
+// Attachments
+const [attachments, setAttachments] = React.useState<ConsultationAttachment[]>([]);
+const [attachmentsLoading, setAttachmentsLoading] = React.useState(false);
+const [attachmentsError, setAttachmentsError] = React.useState<string>("");
+
+const [openAtt, setOpenAtt] = React.useState<ConsultationAttachment | null>(null);
+
+React.useEffect(() => {
+  setAttachments([]);
+  setAttachmentsError("");
+
+  if (!authKey) return;
+
+  const itemIdStr = String(consultation?.id ?? "");
+  if (!/^\d+$/.test(itemIdStr)) {
+    setAttachmentsError("Invalid consultation ID.");
+    return;
+  }
+
+  let cancelled = false;
+
+  (async () => {
+    try {
+      setAttachmentsLoading(true);
+      const res = await fetchAttachmentsForItem({ key: authKey, itemId: itemIdStr });
+      if (cancelled) return;
+
+      setAttachments(
+        (res.attachments ?? []).map((a) => ({
+          fileName: a.fileName,
+          fileId: a.fileId,
+          contentBytes: a.contentBytes,
+          contentType: a.contentType,
+        }))
+      );
+    } catch (e: any) {
+      if (!cancelled) setAttachmentsError(e?.message ?? "Failed to load attachments.");
+    } finally {
+      if (!cancelled) setAttachmentsLoading(false);
+    }
+  })();
+
+  return () => {
+    cancelled = true;
+  };
+}, [consultation?.id, authKey]);
 
   const updateForm = (field: keyof ConsultationFormData, value: string) =>
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -260,13 +302,13 @@ export function ConsultationForm({
 
       await postToFlow(payload);
       toast.success("Consultation response submitted.");
-      onSuccess(consultation.id);
+      onSuccess(String(consultation.id));
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
           : "Unable to submit the consultation response.";
-      setSubmitMessage(message);
+      setErrorMessage(message);
       toast.error("Submission failed.");
     } finally {
       setSubmitting(false);
@@ -287,53 +329,32 @@ export function ConsultationForm({
                   {consultation?.phaseId && <> • Phase: {consultation.phaseId}</>}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted-foreground">Attachments:</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-muted-foreground">Attachments:</span>
 
-                  {attachments.length === 0 ? (
-                    <span className="text-xs text-muted-foreground">None</span>
-                  ) : (
-                    attachments.map((att, idx) => (
-                      <Button
-                        key={`${att.fileName}-${idx}`}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="gap-2"
-                        onClick={async () => {
-                        if (att.contentBytes) {
-                          setOpenAtt(att);
-                          return;
-                        }
-
-                        try {
-                          if (!att.fileId) {
-                            toast.error("Missing fileId for this attachment.");
-                            return;
-                          }
-                           const full = await fetchAttachmentOnDemand({
-                            key: authKey,
-                            itemId: String(consultation.id),  // keep it consistent
-                            fileId: String(att.fileId),
-                            fileName: att.fileName,
-                          });
-
-                          const merged = { ...att, ...full };
-                          setOpenAtt(merged);
-
-                        } catch (e: any) {
-                          toast.error(e?.message ?? "Failed to open attachment.");
-                        }
-                      }}
-
-                        title="Open attachment"
-                      >
-                        {iconForFile(att.fileName)}
-                        <span className="max-w-56 truncate">{att.fileName}</span>
-                      </Button>
-                    ))
-                  )}
-                </div>
+                    {attachmentsLoading ? (
+                      <span className="text-xs text-muted-foreground">Loading…</span>
+                    ) : attachmentsError ? (
+                      <span className="text-xs text-red-500">{attachmentsError}</span>
+                    ) : attachments.length === 0 ? (
+                      <span className="text-xs text-muted-foreground">None</span>
+                    ) : (
+                      attachments.map((att, idx) => (
+                        <Button
+                          key={att.fileId ?? att.fileName}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="gap-2"
+                          onClick={() => setOpenAtt(att)}
+                          title="Open attachment"
+                        >
+                          {iconForFile(att.fileName)}
+                          <span className="max-w-56 truncate">{att.fileName}</span>
+                        </Button>
+                      ))
+                    )}
+                  </div>
               </CardDescription>
           </div>
 
@@ -475,12 +496,12 @@ export function ConsultationForm({
             </div>
           </section>
 
-          {submitMessage && (
+          {errorMessage && (
             <Alert variant="destructive">
               <AlertTitle className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4" /> Error
               </AlertTitle>
-              <AlertDescription>{submitMessage}</AlertDescription>
+              <AlertDescription>{errorMessage}</AlertDescription>
             </Alert>
           )}
 
