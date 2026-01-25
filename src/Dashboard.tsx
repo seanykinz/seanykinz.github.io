@@ -200,7 +200,7 @@ export default function Dashboard() {
   const [dfeInput, setDfeInput] = React.useState("");
   const [codeInput, setCodeInput] = React.useState("");
   const [portalError, setPortalError] = React.useState("");
-
+  const authKey = tokenMode ? "" : `${dfeInput}/${codeInput}`;
   const canSeePortalViews = !!user || tokenMode;
 
   // --- Data Loading Effect ---
@@ -650,18 +650,17 @@ export default function Dashboard() {
                 currentView === "phase-transfer") &&
                 selectedConsultationId &&
                 selectedConsultation && (
-                  <ConsultationForm
-                    consultation={selectedConsultation}
-                    tokenMode={tokenMode}
-                    onBack={() => setSelectedConsultationId(null)}
-                    onSuccess={(id) => {
-                      setConsultations((prev) =>
-                        prev.filter((c) => c.id !== id)
-                      );
-                      setSelectedConsultationId(null);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                  />
+                <ConsultationForm
+                  consultation={selectedConsultation}
+                  tokenMode={tokenMode}
+                  authKey={authKey}
+                  onBack={() => setSelectedConsultationId(null)}
+                  onSuccess={(id) => {
+                    setConsultations((prev) => prev.filter((c) => c.id !== id));
+                    setSelectedConsultationId(null);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
                 )}
 
               {/* === VIEW: ANNUAL REVIEWS === */}

@@ -5,6 +5,8 @@ import type { Consultation } from "@/types";
 const FLOW_URL = import.meta.env.VITE_FLOW_URL;
 const PREFILL_URL = import.meta.env.VITE_PREFILL_URL;
 const LIST_BY_SCHOOL_URL = import.meta.env.VITE_LIST_BY_SCHOOL_URL;
+const ATTACHMENT_URL = import.meta.env.VITE_ATTACHMENT_URL;
+
 
 type LocationLike = {
   search: string;
@@ -96,6 +98,7 @@ export async function fetchConsultationsForSchool(
             attachments: Array.isArray((data as any).attachments)
               ? (data as any).attachments.map((a: any) => ({
                   fileName: asString(a?.fileName ?? ""),
+                  fileId: asString(a?.fileId ?? ""),
                   contentBytes: asString(a?.contentBytes ?? ""),
                   contentType: asString(a?.contentType ?? ""),
                 }))
@@ -142,11 +145,41 @@ export async function fetchConsultationsForSchool(
       phaseId: asString(c.phaseId ?? ""),
       dueDate: asString(c.dueDate ?? ""),
       attachments: Array.isArray((c as any).attachments)
-        ? (c as any).attachments.map((a: any) => ({
-            fileName: asString(a?.fileName ?? ""),
-            contentBytes: asString(a?.contentBytes ?? ""),
-            contentType: asString(a?.contentType ?? ""),
-          }))
-        : [],
+      ? (c as any).attachments.map((a: any) => ({
+          fileName: asString(a?.fileName ?? ""),
+          fileId: asString(a?.fileId ?? ""),
+          contentBytes: asString(a?.contentBytes ?? ""),
+          contentType: asString(a?.contentType ?? ""),
+        }))
+      : [],
     }));
+  }
+
+export async function fetchAttachmentOnDemand(payload: {
+  key: string;
+  itemId: string;
+  fileId: string;
+  fileName: string;
+}): Promise<{ fileName: string; contentBytes: string; contentType: string }> {
+  if (!ATTACHMENT_URL) throw new Error("Missing VITE_ATTACHMENT_URL");
+
+  const resp = await fetch(ATTACHMENT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      key: payload.key,
+      itemId: Number(payload.itemId),
+      fileId: payload.fileId,
+      fileName: payload.fileName,
+    }),
+  });
+
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => "");
+    throw new Error(`Attachment fetch failed (${resp.status}): ${text}`);
+  }
+
+  return await resp.json();
 }
+
+

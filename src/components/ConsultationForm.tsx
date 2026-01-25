@@ -23,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { asString, postToFlow } from "@/services/api";
+import { asString, postToFlow, fetchAttachmentOnDemand } from "@/services/api";
 import type { Consultation } from "@/types";
 import { toast } from "sonner";
 
@@ -44,16 +44,18 @@ type ConsultationFormProps = {
   onBack: () => void;
   onSuccess: (id: string) => void;
   tokenMode: boolean;
+  authKey: string;
 };
 
 type ConsultationAttachment = {
   fileName: string;
-  contentBytes?: string | null; // base64 (no data: prefix)
+  fileId?: string | null; 
+  contentBytes?: string | null;
   contentType?: string | null;
-  url?: string | null; // optional alternative to base64
+  url?: string | null;
 };
 
-type ConsultationWithAttachments = Consultation & {
+type ConsultationWithAttachments = Omit<Consultation, "attachments"> & {
   attachments?: ConsultationAttachment[] | null;
 };
 
@@ -172,6 +174,7 @@ export function ConsultationForm({
   onBack,
   onSuccess,
   tokenMode,
+  authKey
 }: ConsultationFormProps) {
   const initialForm: ConsultationFormData = {
     suitableSetting: "",
@@ -297,7 +300,32 @@ export function ConsultationForm({
                         variant="outline"
                         size="sm"
                         className="gap-2"
-                        onClick={() => setOpenAtt(att)}
+                        onClick={async () => {
+                        if (att.contentBytes) {
+                          setOpenAtt(att);
+                          return;
+                        }
+
+                        try {
+                          if (!att.fileId) {
+                            toast.error("Missing fileId for this attachment.");
+                            return;
+                          }
+                           const full = await fetchAttachmentOnDemand({
+                            key: authKey,
+                            itemId: String(consultation.id),  // keep it consistent
+                            fileId: String(att.fileId),
+                            fileName: att.fileName,
+                          });
+
+                          const merged = { ...att, ...full };
+                          setOpenAtt(merged);
+
+                        } catch (e: any) {
+                          toast.error(e?.message ?? "Failed to open attachment.");
+                        }
+                      }}
+
                         title="Open attachment"
                       >
                         {iconForFile(att.fileName)}
