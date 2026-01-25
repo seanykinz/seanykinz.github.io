@@ -12,9 +12,9 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
-  X,
   Download,
   ExternalLink,
+  X,
 } from "lucide-react";
 import {
   Card,
@@ -39,22 +39,22 @@ type ConsultationFormData = {
   responderRole: string;
 };
 
-type ConsultationAttachment = {
-  fileName: string;
-  contentBytes?: string | null; // base64 (no data: prefix)
-  contentType?: string | null;
-  url?: string | null; // alternative: pre-signed/share link
-};
-
-type ConsultationWithAttachments = Consultation & {
-  attachments?: ConsultationAttachment[];
-};
-
 type ConsultationFormProps = {
   consultation: Consultation;
   onBack: () => void;
   onSuccess: (id: string) => void;
   tokenMode: boolean;
+};
+
+type ConsultationAttachment = {
+  fileName: string;
+  contentBytes?: string | null; // base64 (no data: prefix)
+  contentType?: string | null;
+  url?: string | null; // optional alternative to base64
+};
+
+type ConsultationWithAttachments = Consultation & {
+  attachments?: ConsultationAttachment[] | null;
 };
 
 function getExt(name: string) {
@@ -69,35 +69,28 @@ function guessMimeFromName(name: string): string {
   if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
   if (ext === "gif") return "image/gif";
   if (ext === "webp") return "image/webp";
-  if (ext === "txt") return "text/plain";
-  if (ext === "csv") return "text/csv";
-  // Office files (preview in-browser is limited unless you convert to PDF or use Office viewer links)
-  if (ext === "doc" || ext === "docx")
-    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-  if (ext === "xls" || ext === "xlsx")
-    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  if (ext === "ppt" || ext === "pptx")
-    return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
   return "application/octet-stream";
 }
 
 function iconForFile(name: string) {
   const ext = getExt(name);
-  if (["png", "jpg", "jpeg", "gif", "webp"].includes(ext))
-    return <FileImage className="h-4 w-4" />;
-  if (["xls", "xlsx", "csv"].includes(ext))
-    return <FileSpreadsheet className="h-4 w-4" />;
-  if (["pdf", "doc", "docx", "ppt", "pptx", "txt"].includes(ext))
-    return <FileText className="h-4 w-4" />;
+  if (["png", "jpg", "jpeg", "gif", "webp"].includes(ext)) return <FileImage className="h-4 w-4" />;
+  if (["xls", "xlsx", "csv"].includes(ext)) return <FileSpreadsheet className="h-4 w-4" />;
+  if (["pdf", "doc", "docx", "ppt", "pptx", "txt"].includes(ext)) return <FileText className="h-4 w-4" />;
   return <FileIcon className="h-4 w-4" />;
 }
 
 function toDisplayUrl(att: ConsultationAttachment) {
-  if (att.url) return att.url;
-  const base64 = att.contentBytes;
-  if (!base64) return null;
-  const mime = att.contentType || guessMimeFromName(att.fileName);
-  return `data:${mime};base64,${base64}`;
+  const directUrl = att.url?.trim();
+  if (directUrl) return directUrl;
+
+  const raw = (att.contentBytes ?? "").replace(/\s/g, "");
+  if (!raw) return null;
+
+  if (raw.startsWith("data:")) return raw;
+
+  const mime = (att.contentType || guessMimeFromName(att.fileName)).trim();
+  return `data:${mime};base64,${raw}`;
 }
 
 function AttachmentModal({
@@ -113,9 +106,7 @@ function AttachmentModal({
 }) {
   React.useEffect(() => {
     if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
+    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
@@ -124,16 +115,10 @@ function AttachmentModal({
 
   return (
     <div className="fixed inset-0 z-50">
-      <div
-        className="absolute inset-0 bg-black/50"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />
       <div className="absolute left-1/2 top-1/2 w-[95vw] max-w-5xl -translate-x-1/2 -translate-y-1/2 rounded-xl bg-background shadow-xl border">
         <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-          <div className="min-w-0">
-            <div className="font-semibold truncate">{title}</div>
-          </div>
+          <div className="min-w-0 font-semibold truncate">{title}</div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X className="h-4 w-4" />
           </Button>
@@ -149,43 +134,20 @@ function AttachmentPreview({ att }: { att: ConsultationAttachment }) {
   const mime = att.contentType || guessMimeFromName(att.fileName);
   const ext = getExt(att.fileName);
 
-  if (!url) {
-    return (
-      <div className="text-sm text-muted-foreground">
-        No preview available (missing content/url).
-      </div>
-    );
-  }
+  if (!url) return <div className="text-sm text-muted-foreground">No preview available.</div>;
 
-  // Images
   if (mime.startsWith("image/")) {
-    return (
-      <img
-        src={url}
-        alt={att.fileName}
-        className="max-h-[70vh] w-full object-contain rounded-lg border"
-      />
-    );
+    return <img src={url} alt={att.fileName} className="max-h-[70vh] w-full object-contain rounded-lg border" />;
   }
 
-  // PDF
   if (mime === "application/pdf" || ext === "pdf") {
-    return (
-      <iframe
-        title={att.fileName}
-        src={url}
-        className="h-[70vh] w-full rounded-lg border"
-      />
-    );
+    return <iframe title={att.fileName} src={url} className="h-[70vh] w-full rounded-lg border" />;
   }
 
-  // Other: show open/download actions
   return (
     <div className="space-y-3">
       <div className="text-sm text-muted-foreground">
-        Preview isn’t available for this file type here.
-        <br />
-        If you want in-page previews for Word/Excel, convert them to PDF in the flow and return the PDF instead.
+        Preview isn’t available for this file type here. (If you need in-page previews for Word/Excel, convert to PDF in the flow.)
       </div>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="secondary" className="gap-2">
@@ -228,13 +190,10 @@ export function ConsultationForm({
   const [submitting, setSubmitting] = React.useState(false);
   const [submitMessage, setSubmitMessage] = React.useState("");
 
-  // Attachments (expects your flow to include them on the consultation payload)
-  const c = consultation as ConsultationWithAttachments;
-  const attachments = c.attachments ?? [];
-
-  const [openAtt, setOpenAtt] = React.useState<ConsultationAttachment | null>(
-    null
-  );
+  // Attachments
+    const c = consultation as ConsultationWithAttachments;
+    const attachments = c.attachments ?? [];
+    const [openAtt, setOpenAtt] = React.useState<ConsultationAttachment | null>(null);
 
   const updateForm = (field: keyof ConsultationFormData, value: string) =>
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -319,39 +278,35 @@ export function ConsultationForm({
             <CardTitle>
               Responding for {consultation?.forename} {consultation?.surname}
             </CardTitle>
-
             <CardDescription className="space-y-2">
-              <div>
-                Impulse ID: {consultation?.impulseId}
-                {consultation?.phaseId && <> • Phase: {consultation.phaseId}</>}
-              </div>
+                <div>
+                  Impulse ID: {consultation?.impulseId}
+                  {consultation?.phaseId && <> • Phase: {consultation.phaseId}</>}
+                </div>
 
-              {/* Attachments under name + Impulse ID */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">
-                  Attachments:
-                </span>
-                {attachments.length === 0 ? (
-                  <span className="text-xs text-muted-foreground">
-                    None
-                  </span>
-                ) : (
-                  attachments.map((att) => (
-                    <Button
-                      key={att.fileName}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="gap-2"
-                      onClick={() => setOpenAtt(att)}
-                    >
-                      {iconForFile(att.fileName)}
-                      <span className="max-w-56 truncate">{att.fileName}</span>
-                    </Button>
-                  ))
-                )}
-              </div>
-            </CardDescription>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">Attachments:</span>
+
+                  {attachments.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">None</span>
+                  ) : (
+                    attachments.map((att, idx) => (
+                      <Button
+                        key={`${att.fileName}-${idx}`}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        onClick={() => setOpenAtt(att)}
+                        title="Open attachment"
+                      >
+                        {iconForFile(att.fileName)}
+                        <span className="max-w-56 truncate">{att.fileName}</span>
+                      </Button>
+                    ))
+                  )}
+                </div>
+              </CardDescription>
           </div>
 
           {!tokenMode && (

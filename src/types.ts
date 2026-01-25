@@ -1,3 +1,9 @@
+export type ConsultationAttachment = {
+  fileName: string;
+  contentBytes?: string;
+  contentType?: string;
+}
+
 export interface Consultation {
   id: string;
   impulseId: string;
@@ -7,8 +13,8 @@ export interface Consultation {
   idConsult: string;
   phaseId: string;
   dueDate: string;
+  attachments?: ConsultationAttachment[];
 }
-
 export interface User {
   dfe: string;
   schoolCode: string;

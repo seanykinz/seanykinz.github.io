@@ -83,26 +83,25 @@ export async function fetchConsultationsForSchool(
     if (!resp.ok) throw new Error("Prefill API failed");
     const data = await resp.json();
 
-    return [
-      {
-        id: asString(
-          data.idConsult ?? data.idConsultation ?? idConsultParam ?? token,
-        ),
-        impulseId: asString(data.impulseId ?? ""),
-        forename: asString(data.forename ?? ""),
-        surname: asString(data.surname ?? ""),
-        settingName: asString(data.settingName ?? ""),
-        idConsult: asString(
-          data.idConsult ?? data.idConsultation ?? idConsultParam ?? "",
-        ),
-        phaseId: asString(data.phaseId ?? ""),
-        dueDate: asString(data.dueDate ?? ""),
-        attachments: Array<{
-        fileName: string;
-        contentBytes?: string;
-        }>,
-      },
-    ];
+        return [
+          {
+            id: asString(data.idConsult ?? data.idConsultation ?? idConsultParam ?? token),
+            impulseId: asString(data.impulseId ?? ""),
+            forename: asString(data.forename ?? ""),
+            surname: asString(data.surname ?? ""),
+            settingName: asString(data.settingName ?? ""),
+            idConsult: asString(data.idConsult ?? data.idConsultation ?? idConsultParam ?? ""),
+            phaseId: asString(data.phaseId ?? ""),
+            dueDate: asString(data.dueDate ?? ""),
+            attachments: Array.isArray((data as any).attachments)
+              ? (data as any).attachments.map((a: any) => ({
+                  fileName: asString(a?.fileName ?? ""),
+                  contentBytes: asString(a?.contentBytes ?? ""),
+                  contentType: asString(a?.contentType ?? ""),
+                }))
+              : [],
+          },
+        ];
   }
 
   // Mode 2: Portal Login
@@ -133,18 +132,21 @@ export async function fetchConsultationsForSchool(
     throw new Error(mapLoginError(asString(msg)));
   }
   
-  return list.map((c, i) => ({
-    id: `c${i + 1}`,
-    impulseId: asString(c.impulseId ?? ""),
-    forename: asString(c.forename ?? ""),
-    surname: asString(c.surname ?? ""),
-    settingName: asString(c.settingName ?? ""),
-    idConsult: asString(c.idConsult ?? c.idConsultation ?? ""),
-    phaseId: asString(c.phaseId ?? ""),
-    dueDate: asString(c.dueDate ?? ""),
-    attachments: Array<{
-    fileName: string;
-      contentBytes?: string;
-    }>,
-  }));
+    return list.map((c, i) => ({
+      id: `c${i + 1}`,
+      impulseId: asString(c.impulseId ?? ""),
+      forename: asString(c.forename ?? ""),
+      surname: asString(c.surname ?? ""),
+      settingName: asString(c.settingName ?? ""),
+      idConsult: asString(c.idConsult ?? c.idConsultation ?? ""),
+      phaseId: asString(c.phaseId ?? ""),
+      dueDate: asString(c.dueDate ?? ""),
+      attachments: Array.isArray((c as any).attachments)
+        ? (c as any).attachments.map((a: any) => ({
+            fileName: asString(a?.fileName ?? ""),
+            contentBytes: asString(a?.contentBytes ?? ""),
+            contentType: asString(a?.contentType ?? ""),
+          }))
+        : [],
+    }));
 }
